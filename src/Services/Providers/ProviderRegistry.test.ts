@@ -25,6 +25,10 @@ describe("ProviderRegistry", () => {
       expect(provider.defaultUrl).toMatch(/^https?:\/\//);
       expect(provider.defaultConfig).toMatchObject({ aiService: provider.id, url: provider.defaultUrl });
       expect(provider.requiresApiKey).toBe(Boolean(provider.apiKeySetting));
+      if (provider.requiresApiKey) {
+        expect(provider.credential?.category).toBe(provider.id);
+        expect(provider.credential?.legacySetting).toBe(provider.apiKeySetting);
+      }
       expect(typeof provider.local).toBe("boolean");
     }
   });
@@ -32,15 +36,26 @@ describe("ProviderRegistry", () => {
   it("defines complete, unique, stable metadata for every credential category", () => {
     const credentials = getCredentialDefinitions();
 
-    expect(credentials).toHaveLength(7);
-    expect(new Set(credentials.map((item) => item.legacySetting)).size).toBe(7);
-    expect(new Set(credentials.map((item) => item.secretIdSetting)).size).toBe(7);
-    expect(new Set(credentials.map((item) => item.ownedSecretId)).size).toBe(7);
+    const required = getProviderDefinitions()
+      .filter((p) => p.requiresApiKey)
+      .map((p) => p.id);
+    expect(credentials.map((c) => c.category).sort()).toEqual([...required, "web-search"].sort());
+    expect(new Set(credentials.map((item) => item.legacySetting)).size).toBe(credentials.length);
+    expect(new Set(credentials.map((item) => item.secretIdSetting)).size).toBe(credentials.length);
+    expect(new Set(credentials.map((item) => item.ownedSecretId)).size).toBe(credentials.length);
     for (const credential of credentials) {
       expect(credential.ownedSecretId).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
       expect(DEFAULT_SETTINGS[credential.legacySetting]).toBe("");
       expect(DEFAULT_SETTINGS[credential.secretIdSetting]).toBe("");
     }
+  });
+
+  it("routes Atlas Cloud through its OpenAI-compatible factory and URL", () => {
+    const provider = getProviderDefinition("atlascloud");
+
+    expect(provider.createAdapter().type).toBe("atlascloud");
+    expect(getProviderUrl(DEFAULT_SETTINGS, provider)).toBe("https://api.atlascloud.ai");
+    expect(getProviderFactory("atlascloud")).toBeDefined();
   });
 
   it("creates an adapter for every provider", () => {
@@ -74,9 +89,9 @@ describe("ProviderRegistry", () => {
     expect(requesty.apiKeySetting).toBe("requestyApiKey");
     expect(requesty.defaultUrl).toBe("https://router.requesty.ai");
     expect(getProviderFactory("requesty")).toBe(getProviderFactory("ollama"));
-    expect(requesty.getFrontmatterFields({ ...DEFAULT_SETTINGS, requestyDefaultModel: "requesty@test/model" })).toMatchObject(
-      { model: "requesty@test/model", url: DEFAULT_SETTINGS.requestyUrl }
-    );
+    expect(
+      requesty.getFrontmatterFields({ ...DEFAULT_SETTINGS, requestyDefaultModel: "requesty@test/model" })
+    ).toMatchObject({ model: "requesty@test/model", url: DEFAULT_SETTINGS.requestyUrl });
   });
 
   it("derives provider frontmatter fields from settings", () => {

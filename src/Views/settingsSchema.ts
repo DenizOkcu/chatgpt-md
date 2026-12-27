@@ -2,6 +2,7 @@ import { ChatGPT_MDSettings } from "src/Models/Config";
 import { DEFAULT_DATE_FORMAT, ROLE_IDENTIFIER, ROLE_USER } from "src/Constants";
 import { getProviderDefinitions } from "src/Services/Providers/ProviderRegistry";
 import {
+  DEFAULT_ATLASCLOUD_CONFIG,
   DEFAULT_ANTHROPIC_CONFIG,
   DEFAULT_GEMINI_CONFIG,
   DEFAULT_LMSTUDIO_CONFIG,
@@ -55,6 +56,15 @@ const SETTINGS_SCHEMA: SettingDefinition[] = [
     group: "API Keys",
   },
   {
+    id: "atlascloudApiKey",
+    name: "Atlas Cloud API Key",
+    description: "API key for Atlas Cloud's OpenAI-compatible LLM API",
+    type: "credential",
+    secretIdSetting: "atlascloudApiKeySecretId",
+    placeholder: "your Atlas Cloud API key",
+    group: "API Keys",
+  },
+  {
     id: "openrouterApiKey",
     name: "OpenRouter.ai API Key",
     description: "API Key for OpenRouter.ai",
@@ -66,7 +76,8 @@ const SETTINGS_SCHEMA: SettingDefinition[] = [
   {
     id: "requestyApiKey",
     name: "Requesty API Key",
-    description: "API Key for Requesty (OpenAI-compatible LLM gateway). Get your key at https://app.requesty.ai/api-keys",
+    description:
+      "API Key for Requesty (OpenAI-compatible LLM gateway). Get your key at https://app.requesty.ai/api-keys",
     type: "credential",
     secretIdSetting: "requestyApiKeySecretId",
     placeholder: "your Requesty API Key",
@@ -200,6 +211,47 @@ const SETTINGS_SCHEMA: SettingDefinition[] = [
     ["openaiDefaultFrequencyPenalty", "Frequency Penalty", "0"],
   ]),
 
+  // Atlas Cloud Defaults
+  {
+    id: "atlascloudUrl",
+    name: "API URL",
+    description: `URL for Atlas Cloud's OpenAI-compatible LLM API\nDefault URL: ${DEFAULT_ATLASCLOUD_CONFIG.url}`,
+    type: "text",
+    placeholder: DEFAULT_ATLASCLOUD_CONFIG.url,
+    group: "Atlas Cloud",
+  },
+  {
+    id: "atlascloudDefaultModel",
+    name: "Default Model",
+    description: "Default model for Atlas Cloud chats. Include the atlascloud@ prefix.",
+    type: "text",
+    placeholder: DEFAULT_ATLASCLOUD_CONFIG.model,
+    group: "Atlas Cloud",
+  },
+  {
+    id: "atlascloudDefaultTemperature",
+    valueType: "number",
+    name: "Default Temperature",
+    description: "Default temperature for Atlas Cloud chats (0.0 to 2.0)",
+    type: "text",
+    placeholder: "0.7",
+    group: "Atlas Cloud",
+  },
+  {
+    id: "atlascloudDefaultMaxTokens",
+    valueType: "number",
+    name: "Default Max Tokens",
+    description: "Default max tokens for Atlas Cloud chats",
+    type: "text",
+    placeholder: "400",
+    group: "Atlas Cloud",
+  },
+  ...numericProviderSettings("Atlas Cloud", [
+    ["atlascloudDefaultTopP", "Top P", "1"],
+    ["atlascloudDefaultPresencePenalty", "Presence Penalty", "0"],
+    ["atlascloudDefaultFrequencyPenalty", "Frequency Penalty", "0"],
+  ]),
+
   // Anthropic Defaults
   {
     id: "anthropicUrl",
@@ -326,7 +378,8 @@ const SETTINGS_SCHEMA: SettingDefinition[] = [
   {
     id: "requestyDefaultModel",
     name: "Default Model",
-    description: "Default model for Requesty chats. Model ids use provider/model naming, see https://app.requesty.ai/model-library",
+    description:
+      "Use requesty@provider/model for Requesty chats. Find model IDs at https://app.requesty.ai/model-library.",
     type: "text",
     placeholder: DEFAULT_REQUESTY_CONFIG.model,
     group: "Requesty",
@@ -545,6 +598,16 @@ const SETTINGS_SCHEMA: SettingDefinition[] = [
     description: "Enable detailed logging for debugging tool operations. Messages will appear in the console.",
     type: "toggle",
     group: "Tool Calling",
+  },
+  {
+    id: "trustedCustomHosts",
+    name: "Trusted Custom Hosts",
+    description:
+      "Hosts you approved to receive a provider API key when a note sets its own url. " +
+      "One `<provider id> <address>` per line. Remove a line to stop trusting that host.",
+    type: "textarea",
+    placeholder: "",
+    group: "Chat Behavior",
   },
 ];
 

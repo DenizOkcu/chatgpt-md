@@ -1,5 +1,6 @@
 import { ChatGPT_MDSettings } from "src/Models/Config";
 import {
+  AI_SERVICE_ATLASCLOUD,
   AI_SERVICE_ANTHROPIC,
   AI_SERVICE_GEMINI,
   AI_SERVICE_LMSTUDIO,
@@ -11,6 +12,7 @@ import {
   AiServiceType,
 } from "src/Constants";
 import {
+  DEFAULT_ATLASCLOUD_CONFIG,
   DEFAULT_ANTHROPIC_CONFIG,
   DEFAULT_GEMINI_CONFIG,
   DEFAULT_LMSTUDIO_CONFIG,
@@ -23,6 +25,7 @@ import {
 import { ProviderAdapter } from "src/Services/Adapters/ProviderAdapter";
 import { ProviderFactory } from "src/Types/ProviderTypes";
 import { OpenAIAdapter } from "src/Services/Adapters/OpenAIAdapter";
+import { AtlasCloudAdapter } from "src/Services/Adapters/AtlasCloudAdapter";
 import { AnthropicAdapter } from "src/Services/Adapters/AnthropicAdapter";
 import { GeminiAdapter } from "src/Services/Adapters/GeminiAdapter";
 import { LmStudioAdapter } from "src/Services/Adapters/LmStudioAdapter";
@@ -38,6 +41,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 
 export type ApiKeySettingKey =
   | "apiKey"
+  | "atlascloudApiKey"
   | "openrouterApiKey"
   | "requestyApiKey"
   | "anthropicApiKey"
@@ -45,6 +49,7 @@ export type ApiKeySettingKey =
   | "zaiApiKey";
 export type SecretIdSettingKey =
   | "apiKeySecretId"
+  | "atlascloudApiKeySecretId"
   | "openrouterApiKeySecretId"
   | "requestyApiKeySecretId"
   | "anthropicApiKeySecretId"
@@ -53,7 +58,7 @@ export type SecretIdSettingKey =
   | "webSearchApiKeySecretId";
 
 export interface CredentialDefinition {
-  category: "openai" | "openrouter" | "requesty" | "anthropic" | "gemini" | "zai" | "web-search";
+  category: "openai" | "atlascloud" | "openrouter" | "requesty" | "anthropic" | "gemini" | "zai" | "web-search";
   legacySetting: ApiKeySettingKey | "webSearchApiKey";
   secretIdSetting: SecretIdSettingKey;
   ownedSecretId: string;
@@ -62,6 +67,7 @@ export interface CredentialDefinition {
 
 export type UrlSettingKey =
   | "openaiUrl"
+  | "atlascloudUrl"
   | "openrouterUrl"
   | "requestyUrl"
   | "ollamaUrl"
@@ -74,6 +80,8 @@ export interface ProviderDefinition {
   id: AiServiceType;
   label: string;
   requiresApiKey: boolean;
+  /** Opt-in providers must agree with the model prefix before a request is authorized. */
+  requiresModelPrefix?: boolean;
   local: boolean;
   apiKeySetting?: ApiKeySettingKey;
   credential?: CredentialDefinition;
@@ -130,6 +138,34 @@ export const PROVIDER_DEFINITIONS: readonly ProviderDefinition[] = [
     }),
   },
   {
+    id: AI_SERVICE_ATLASCLOUD,
+    label: "Atlas Cloud",
+    requiresModelPrefix: true,
+    requiresApiKey: true,
+    local: false,
+    apiKeySetting: "atlascloudApiKey",
+    credential: {
+      category: "atlascloud",
+      legacySetting: "atlascloudApiKey",
+      secretIdSetting: "atlascloudApiKeySecretId",
+      ownedSecretId: "chatgpt-md-atlascloud-api-key",
+      label: "Atlas Cloud",
+    },
+    urlSetting: "atlascloudUrl",
+    defaultUrl: DEFAULT_ATLASCLOUD_CONFIG.url,
+    defaultConfig: DEFAULT_ATLASCLOUD_CONFIG,
+    createAdapter: () => new AtlasCloudAdapter(),
+    createProviderFactory: () => createOpenAICompatible,
+    getFrontmatterFields: (settings) => ({
+      model: settings.atlascloudDefaultModel,
+      temperature: settings.atlascloudDefaultTemperature,
+      top_p: settings.atlascloudDefaultTopP,
+      max_tokens: settings.atlascloudDefaultMaxTokens,
+      presence_penalty: settings.atlascloudDefaultPresencePenalty,
+      frequency_penalty: settings.atlascloudDefaultFrequencyPenalty,
+    }),
+  },
+  {
     id: AI_SERVICE_OPENROUTER,
     label: "OpenRouter",
     requiresApiKey: true,
@@ -159,6 +195,7 @@ export const PROVIDER_DEFINITIONS: readonly ProviderDefinition[] = [
   {
     id: AI_SERVICE_REQUESTY,
     label: "Requesty",
+    requiresModelPrefix: true,
     requiresApiKey: true,
     local: false,
     apiKeySetting: "requestyApiKey",
@@ -298,6 +335,16 @@ export function getCredentialDefinitions(): readonly CredentialDefinition[] {
 
 export function getProviderDefinitions(): readonly ProviderDefinition[] {
   return PROVIDER_DEFINITIONS;
+}
+
+/** Only a registered prefix selects an adapter. Bare model IDs may contain an @ of their own. */
+export function findProviderByModel(model: string): ProviderDefinition | undefined {
+  return PROVIDER_DEFINITIONS.find((provider) => model?.startsWith(`${provider.id}@`));
+}
+
+/** Unprefixed models use the OpenAI adapter, including for title requests. */
+export function getModelProviderId(model: string): AiServiceType {
+  return findProviderByModel(model)?.id ?? AI_SERVICE_OPENAI;
 }
 
 export function findProviderDefinition(providerId: string): ProviderDefinition | undefined {

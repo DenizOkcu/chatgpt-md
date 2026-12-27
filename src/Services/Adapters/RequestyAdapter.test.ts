@@ -9,12 +9,21 @@ describe("RequestyAdapter", () => {
     jest.restoreAllMocks();
   });
 
-  it("lists models from the OpenAI-compatible /v1/models endpoint with the requesty@ prefix", async () => {
+  it.each(["", "/", "/v1", "/v1/"])("lists requesty@ models with base suffix '%s'", async (suffix) => {
     const makeGetRequest = jest
       .fn<(url: string, headers: Record<string, string>, provider: string) => Promise<unknown>>()
-      .mockResolvedValue({ data: [{ id: "anthropic/claude-sonnet-4" }, { id: "openai/gpt-4.1-mini" }, { id: 42 }] });
+      .mockResolvedValue({
+        data: [
+          { id: "anthropic/claude-sonnet-4" },
+          { id: "openai/gpt-4.1-mini" },
+          { id: 42 },
+          { id: "" },
+          { id: "   " },
+          null,
+        ],
+      });
 
-    await expect(adapter.fetchModels(url, "test-key", undefined, makeGetRequest)).resolves.toEqual([
+    await expect(adapter.fetchModels(url + suffix, "test-key", undefined, makeGetRequest)).resolves.toEqual([
       "requesty@openai/gpt-4.1-mini",
       "requesty@anthropic/claude-sonnet-4",
     ]);
@@ -31,6 +40,13 @@ describe("RequestyAdapter", () => {
       .mockResolvedValue({ unexpected: true });
 
     await expect(adapter.fetchModels(url, "test-key", undefined, makeGetRequest)).resolves.toEqual([]);
+  });
+
+  it("allows other providers to load when the catalog is unavailable", async () => {
+    const offline = async () => {
+      throw new Error("Offline");
+    };
+    await expect(adapter.fetchModels(url, "test-key", undefined, offline)).resolves.toEqual([]);
   });
 
   it("requires an API key and does not call the network without one", async () => {

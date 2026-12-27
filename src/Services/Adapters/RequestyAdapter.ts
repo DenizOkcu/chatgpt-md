@@ -49,11 +49,12 @@ export class RequestyAdapter extends BaseProviderAdapter {
 
     try {
       const headers = this.getAuthHeaders(apiKey!); // Non-null assertion: validated above
-      const apiPath = this.getApiPathSuffix(url);
-      const response = await makeGetRequest(`${url}${apiPath}/models`, headers, this.type);
+      const baseUrl = url.replace(/\/+$/, "");
+      const apiPath = this.getApiPathSuffix(baseUrl);
+      const response = await makeGetRequest(`${baseUrl}${apiPath}/models`, headers, this.type);
       const modelIds = this.getObjectArray(response, "data")
         .map((model) => model.id)
-        .filter((id): id is string => typeof id === "string");
+        .filter((id): id is string => typeof id === "string" && id.trim().length > 0);
 
       return modelIds.sort((a, b) => b.localeCompare(a)).map((id) => this.prefixModelId(id));
     } catch (error) {

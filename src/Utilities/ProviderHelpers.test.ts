@@ -1,17 +1,29 @@
+import { getProviderDefinitions, getProviderDefinition } from "src/Services/Providers/ProviderRegistry";
 import { aiProviderFromKeys, aiProviderFromUrl } from "./ProviderHelpers";
 
-describe("Requesty provider selection", () => {
-  it("selects Requesty from the requesty@ model prefix", () => {
-    expect(aiProviderFromUrl(undefined, "requesty@openai/gpt-4.1-mini")).toBe("requesty");
-    expect(aiProviderFromUrl("https://router.requesty.ai", "openrouter@openai/gpt-4.1-mini")).toBe("openrouter");
+it("honors every registered prefix before legacy URL detection", () => {
+  for (const { id } of getProviderDefinitions()) {
+    expect(aiProviderFromUrl("https://openrouter.ai", `${id}@owner/model`)).toBe(id);
+  }
+  expect(aiProviderFromUrl(undefined, "local@model")).toBe("ollama");
+  expect(aiProviderFromUrl("https://openrouter.ai", "owner/model")).toBe("openrouter");
+});
+
+describe.each(["atlascloud", "requesty"] as const)("%s opt-in routing", (id) => {
+  const { defaultUrl, apiKeySetting } = getProviderDefinition(id);
+  it("does not switch existing endpoints to the new provider", () => {
+    expect(aiProviderFromUrl(defaultUrl + "/v1", "owner/model")).toBeUndefined();
+    expect(aiProviderFromUrl(defaultUrl, "openai@owner/model")).toBe("openai");
+    expect(aiProviderFromUrl(defaultUrl, "openrouter@owner/model")).toBe("openrouter");
+    expect(aiProviderFromUrl(undefined, `owner/${id}@revision`)).toBeUndefined();
   });
 
-  it("selects Requesty from a requesty.ai URL when the model has no prefix", () => {
-    expect(aiProviderFromUrl("https://router.requesty.ai/", "openai/gpt-4.1-mini")).toBe("requesty");
-  });
-
-  it("is never chosen from configured API keys alone", () => {
-    expect(aiProviderFromKeys({ requestyApiKey: "test-key" })).toBeNull();
-    expect(aiProviderFromKeys({ requestyApiKey: "test-key", openrouterApiKey: "other-key" })).toBe("openrouter");
+  it("leaves key fallback to the legacy providers", () => {
+    const added = { [apiKeySetting!]: "test-key" };
+    expect(aiProviderFromKeys(added)).toBeNull();
+    for (const provider of ["openai", "anthropic", "gemini", "openrouter", "zai"] as const) {
+      const key = getProviderDefinition(provider).apiKeySetting!;
+      expect(aiProviderFromKeys({ ...added, [key]: "existing" })).toBe(provider);
+    }
   });
 });

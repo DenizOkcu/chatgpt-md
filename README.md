@@ -130,6 +130,7 @@ You: Select what to share ✓
 | Provider | Why Use It | Cost |
 |----------|-----------|------|
 | **OpenAI** | Reliable, GPT-4 | Pay per use |
+| **Atlas Cloud** | OpenAI-compatible access to multiple text models | Pay per use |
 | **Anthropic** | Claude, great for long docs | Pay per use |
 | **Gemini** | Google's models | Pay per use |
 | **OpenRouter** | Access to ALL models | Pay per use |
@@ -140,13 +141,18 @@ You: Select what to share ✓
 
 **Model prefix examples:**
 - OpenAI: `openai@gpt-4.1-mini` (unprefixed OpenAI model IDs also work)
+- Atlas Cloud: `atlascloud@deepseek-ai/deepseek-v4-pro`
 - Anthropic: `anthropic@claude-sonnet-4-20250514`
 - Gemini: `gemini@gemini-2.5-flash-lite`
 - OpenRouter: `openrouter@openai/gpt-4.1-mini`
-- Requesty: `requesty@openai/gpt-4.1-mini` (model library: https://app.requesty.ai/model-library)
+- Requesty: `requesty@openai/gpt-4.1-mini` ([model library](https://app.requesty.ai/model-library))
 - Local: `ollama@llama3.2` or `lmstudio@model-name`
 
 OpenAI search-preview models such as `openai@gpt-4o-mini-search-preview` are supported through OpenAI's chat-completions endpoint.
+
+For Atlas Cloud, add a key from the [Atlas Cloud console](https://www.atlascloud.ai/) under Settings → ChatGPT MD → API Keys. Choose a model with **Select Model** or use `atlascloud@model-id` in the note. Adding the key or setting a URL alone does not select Atlas Cloud.
+
+For Requesty, add your [Requesty key](https://app.requesty.ai/api-keys) in the same settings. Choose a model with **Select Model** or use `requesty@provider/model`. Existing notes keep their provider when you add a Requesty key or URL.
 
 ---
 
@@ -161,6 +167,8 @@ OpenAI search-preview models such as `openai@gpt-4o-mini-search-preview` are sup
 | **Infer Title** | Auto-generate title from conversation |
 | **Clear Chat** | Start fresh, keep settings |
 | **Stop Streaming** | Cancel a long response |
+
+If you change notes in the same tab before Chat or Infer Title sends a request, the command stops. Once Chat has sent the request, the reply stays with the original note. If you close that tab or open another note in it, the rest of the reply goes to the end of the original note, even with **Generate at cursor** enabled. You can work in a separate pane to keep the original insertion point.
 
 ---
 
@@ -206,7 +214,7 @@ A: `llama3.2` is great for general use. `deepseek-r1:7b` for reasoning. Try a fe
 
 **Q: Is my data private?**
 
-A: With OpenAI/Anthropic, your messages go to their servers. With Ollama/LM Studio, everything stays on your computer. Your choice.
+A: With cloud providers such as OpenAI, Atlas Cloud, or Anthropic, your messages go to that provider. With Ollama/LM Studio, everything stays on your computer. Your choice.
 
 **Q: What's an "agent"?**
 
@@ -233,9 +241,11 @@ A: A reusable AI persona. Like having different experts on call—writing coach 
 - Older or partially capable Obsidian versions keep the legacy plaintext controls and behavior. After migrating and then downgrading, re-enter keys because secure references are never sent as credentials.
 
 **Always:**
+- Chat and title requests use credentials from plugin settings. A note or agent cannot override a key or secret reference. Automatic titles are skipped if their provider does not have approval for the destination.
 - Chat messages and automatically expanded `[[linked notes]]` are sent to the selected provider
 - AI tools require approval before execution, and vault/web search results must be selected before sharing
 - Custom web-search endpoints receive your query and any configured bearer credential
+- A note's frontmatter `url` can point requests elsewhere, but a host other than your configured provider address asks for a one-time approval before anything (API key, note text, linked notes) is sent. Review or revoke approvals under **Settings → ChatGPT MD → Trusted Custom Hosts**
 - No tracking from this plugin
 
 See [`SECURITY.md`](SECURITY.md) for vulnerability reporting and the full data model.
